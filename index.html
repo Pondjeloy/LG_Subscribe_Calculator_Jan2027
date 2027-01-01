@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- LG Subscribe Calculator build 2027.01.01-v1 (redesign: product tiles, iOS UI, value-sorted cart) · โปรมกราคม 2570 · ใบเสนอราคาใช้ฟอนต์เดียวกับเครื่องคิดเลข -->
+<!-- LG Subscribe Calculator build 2027.01.01-v2 (redesign: product tiles, iOS UI, value-sorted cart) · โปรมกราคม 2570 · ใบเสนอราคาใช้ฟอนต์เดียวกับเครื่องคิดเลข -->
 <html lang="th">
 <head>
 <meta charset="UTF-8" />
@@ -2472,7 +2472,7 @@ function lgCalculator() {
  compareB: { term: '5Y', serviceType: 'Visit', modelIndices: [] },
  cart: [],
  toast: { show: false, msg: '' },
- buildVersion: '2027.01.01-v1',
+ buildVersion: '2027.01.01-v2',
  summaryAudience: 'product',
  summaryAudienceLabel() {
  return {general:'แบบทั่วไป', credit:'แบบบัตรเครดิต', account:'แบบหักบัญชีอัตโนมัติ', product:'เฉพาะสินค้าและราคา'}[this.summaryAudience] || 'แบบทั่วไป';
@@ -4741,34 +4741,30 @@ function lgCalculator() {
 
  const adv = item.advancePayment || 0;
  const out = [];
- // ค่างวดหลังคอมโบ: มีเศษสตางค์ปัดขึ้นเป็นบาท — 1274.15 → 1275
- // ไม่ปัดส่วนลดขึ้นก่อน (224.85 → 225 จะทำให้ราคาเหลือ 1274)
- const ceilBaht = (x) => {
- const satang = Math.round(Number(x) * 100);
- if (!Number.isFinite(satang)) return 0;
- return Math.max(0, Math.ceil(satang / 100));
+ // ส่วนลดคอมโบต่องวดปัดเป็นบาทแบบครึ่งขึ้นก่อน แล้วค่อยหัก (ตาราง LG ม.ค. 2570 หน้า 44: 164.85 → 165)
+ const roundDisc = (price) => {
+ const n = Number(price) * cr;
+ if (!Number.isFinite(n) || n <= 0) return 0;
+ const satang = Math.round(n * 100);
+ return Math.floor((satang + 50) / 100);
  };
 
  if (adv > 0 && !item.outright) {
  // === สินค้า Advance (TV/จอ/ลำโพง) ===
- // เงินก้อนแรกเก็บราคาเต็ม (ไม่หัก combo)
- // ค่างวด: หัก snapBaht(ราคาบิล × cr)
- // วนลด Advance (combo ที่ไม่ได้หักจากเงินล่วงหน้า) ไปหักในงวด 7-12
- // เก็บทศนิยม 2 ตำแหน่ง ไม่ปัดเป็นบาทเต็ม
+ // เงินก้อนแรกเก็บราคาเต็ม (ไม่หัก combo) แล้วหักคืนในงวดที่เงินล่วงหน้าครอบ
+ // user 1 ม.ค. 2570: ให้ตรงตาราง LG (แทนกฎปัดขึ้น 22 ก.ย. 2569)
+ // งวดที่เงินล่วงหน้าครอบ = ราคาปกติ − ปัด(ราคาปกติ×cr) − เงินล่วงหน้าต่อเดือน · งวดอื่น = ราคาบิล − ปัด(ราคาบิล×cr)
+ //   OLED77C6PSA 15%: งวด 1-6 1099−165 = 934 · 7-12 2199−330−1099 = 770 · 13-60 1869
+ //   S95TR 15% (ล่วงหน้า 12 เดือน): งวด 1-12 499−75−249.50 = 174.50 · 13-60 424
  const regular = Number(item.regular) || Number(item.postPromoPrice) || 0;
- // ล่วงหน้า 6 เดือน: งวด 7-12 หัก regular×cr แล้วปัดค่างวดขึ้น
- //   75QNED86BSA 5Y 15% → 382 / 315 / 765
- // ล่วงหน้า 12 เดือน (user 16 ธ.ค. 2569): งวด 1-12 หักครึ่งราคา×cr + เฉลี่ยคอมโบของเงินล่วงหน้า (ก้อน×cr÷12) แล้วปัดขึ้น
- //   S95TR 5Y 10% → 224.5−22.45−22.45 = 179.6 → 180 · 15% → 157.15 → 158 · 75NU855BPSA 5Y 15% → 245 · 595
- // OLED83C6 5Y 15% งวด 1-6: 1499×0.85 = 1274.15 → 1275
- const twelve = this.advancePrepaidMonths(item) >= 12;
+ const prepaid = this.advancePrepaidMonths(item);
+ const covStart = prepaid >= 12 ? 1 : 7;
  for (let k = 1; k <= months; k++) {
  let price = bills[k];
  if (cr > 0) {
-  const disc = (!twelve && k >= 7 && k <= 12) ? (regular * cr)
-    : (twelve && k <= 12) ? (bills[k] * cr + adv * cr / 12)
-    : (bills[k] * cr);
-  price = ceilBaht(bills[k] - disc);
+  price = (k >= covStart && k <= 12)
+    ? Math.max(0, Math.round((regular - roundDisc(regular) - adv / prepaid) * 100) / 100)
+    : Math.max(0, bills[k] - roundDisc(bills[k]));
  }
  out.push({ bill: k, base: bills[k], price });
  }
