@@ -18,6 +18,7 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (event) {
   var req = event.request;
   if (req.method !== 'GET') return;
+  if (/\.pdf$/i.test(new URL(req.url).pathname)) return; // PDF ใหญ่ ให้เบราว์เซอร์จัดการเอง
   if (req.mode === 'navigate' || req.destination === 'document') {
     event.respondWith(
       fetch(req, { cache: 'no-store' })
